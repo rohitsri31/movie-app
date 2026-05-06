@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Movie Catalog</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; background: #111; color: #eee; padding: 2rem; }
+    h1 { color: #e50914; margin-bottom: 1.5rem; font-size: 2rem; }
+    form { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; max-width: 600px; margin-bottom: 2rem; }
+    input { padding: .5rem .8rem; background: #222; border: 1px solid #444; color: #eee; border-radius: 4px; }
+    button { padding: .5rem 1rem; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    #addBtn { grid-column: span 2; background: #e50914; color: #fff; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: .6rem 1rem; text-align: left; border-bottom: 1px solid #333; }
+    th { background: #222; color: #e50914; }
+    tr:hover { background: #1a1a1a; }
+    .del { background: #c0392b; color: #fff; }
+    .edit { background: #2980b9; color: #fff; }
+    input[type=number] { width: 100%; }
+  </style>
+</head>
+<body>
+  <h1>🎬 Movie Catalog</h1>
+
+  <form id="movieForm">
+    <input name="title"       placeholder="Title *"      required />
+    <input name="director"    placeholder="Director *"   required />
+    <input name="genre"       placeholder="Genre" />
+    <input name="language"    placeholder="Language" />
+    <input name="releaseYear" placeholder="Year"    type="number" />
+    <input name="rating"      placeholder="Rating (0-10)" type="number" min="0" max="10" step="0.1" />
+    <input name="duration"    placeholder="Duration (min)" type="number" />
+    <input type="hidden" name="_id" />
+    <button type="submit" id="addBtn">➕ Add Movie</button>
+  </form>
+
+  <table>
+    <thead><tr><th>Title</th><th>Director</th><th>Genre</th><th>Year</th><th>Rating</th><th>Duration</th><th>Lang</th><th></th></tr></thead>
+    <tbody id="list"></tbody>
+  </table>
+
+  <script>
+    const API = '/api/movies';
+    const form = document.getElementById('movieForm');
+    const list = document.getElementById('list');
+    const addBtn = document.getElementById('addBtn');
+
+    async function load() {
+      const movies = await fetch(API).then(r => r.json());
+      list.innerHTML = movies.map(m => `
+        <tr>
+          <td>${m.title}</td><td>${m.director}</td><td>${m.genre||''}</td>
+          <td>${m.releaseYear||''}</td><td>${m.rating??''}</td>
+          <td>${m.duration ? m.duration+'m' : ''}</td><td>${m.language}</td>
+          <td>
+            <button class="edit" onclick='editMovie(${JSON.stringify(m)})'>✏️</button>
+            <button class="del"  onclick="deleteMovie('${m._id}')">🗑️</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function editMovie(m) {
+      Object.entries(m).forEach(([k, v]) => { const el = form.elements[k]; if (el) el.value = v ?? ''; });
+      addBtn.textContent = '💾 Update Movie';
+    }
+
+    async function deleteMovie(id) {
+      if (!confirm('Delete this movie?')) return;
+      await fetch(`${API}/${id}`, { method: 'DELETE' });
+      load();
+    }
+
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(form));
+      const id = data._id; delete data._id;
+      ['releaseYear','rating','duration'].forEach(k => { if (data[k]) data[k] = +data[k]; else delete data[k]; });
+      await fetch(id ? `${API}/${id}` : API, {
+        method: id ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      form.reset(); addBtn.textContent = '➕ Add Movie';
+      load();
+    };
+
+    load();
+  </script>
+</body>
+</html>
